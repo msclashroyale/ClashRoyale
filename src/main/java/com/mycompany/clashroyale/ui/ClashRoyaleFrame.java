@@ -12,6 +12,7 @@ public class ClashRoyaleFrame extends JFrame {
 
     private Partida partida;
     private Timer timer;
+    private int delay = 50;
 
     public ClashRoyaleFrame(Partida partida) {
         this.partida = partida;
@@ -84,7 +85,6 @@ public class ClashRoyaleFrame extends JFrame {
             File imageFile = new File(projectDir, ruta);
 
             if (imageFile.exists()) {
-                System.out.println("Cargando imagen desde: " + imageFile.getAbsolutePath());
                 ImageIcon icon = new ImageIcon(imageFile.getAbsolutePath());
                 if (icon.getIconWidth() <= 0) {
                     System.err.println("Error: Imagen inválida en " + imageFile.getAbsolutePath());
@@ -140,18 +140,21 @@ public class ClashRoyaleFrame extends JFrame {
         protected void paintComponent(Graphics g) {
             super.paintComponent(g);
 
+            // Limpiar fondo completo
+            g.clearRect(0, 0, getWidth(), getHeight());
+
             int cellWidth = getWidth() / Arena.ANCHO;
             int cellHeight = getHeight() / Arena.ALTO;
 
             Celda[][] grid = partida.getArena().getGrid();
 
+            // Dibujar fondo según tipo de celda
             for (int y = 0; y < Arena.ALTO; y++) {
                 for (int x = 0; x < Arena.ANCHO; x++) {
                     Celda celda = grid[y][x];
                     int px = x * cellWidth;
                     int py = getHeight() - (y + 1) * cellHeight; // invertir Y
 
-                    // Fondo según tipo
                     switch (celda.getTipo()) {
                         case RIO -> g.setColor(Color.CYAN);
                         case PUENTE -> g.setColor(Color.ORANGE);
@@ -161,47 +164,63 @@ public class ClashRoyaleFrame extends JFrame {
                     g.fillRect(px, py, cellWidth, cellHeight);
                     g.setColor(Color.BLACK);
                     g.drawRect(px, py, cellWidth, cellHeight);
+                }
+            }
 
-                    // Carta
-                    if (celda.getCarta() != null) {
-                        String rutaImagen = celda.getCarta().getImagen();
-                        ImageIcon icono = cargarIconoFlexible(rutaImagen);
-                        if (icono != null) {
-                            Image img = icono.getImage();
-                            g.drawImage(img,
-                                    px + 2, py + 2,
-                                    cellWidth - 4, cellHeight - 4,
-                                    this);
-                        } else {
-                            System.err.println("No se pudo cargar imagen: " + rutaImagen);
-                            g.setColor(Color.MAGENTA);
-                            g.fillRect(px + 2, py + 2, cellWidth - 4, cellHeight - 4);
-                        }
-                    }
+            // Dibujar unidades activas desde la lista de unidades
+            for (Unidad u : partida.getArena().getUnidades()) {
+                if (u.getEstado() == Unidad.Estado.MUERTO)
+                    continue;
+
+                int px = u.getX() * cellWidth;
+                int py = getHeight() - (u.getY() + 1) * cellHeight;
+
+                ImageIcon icono = cargarIconoFlexible(u.getCarta().getImagen());
+                if (icono != null) {
+                    Image img = icono.getImage();
+                    g.drawImage(img, px + 2, py + 2, cellWidth - 4, cellHeight - 4, this);
+                } else {
+                    g.setColor(Color.MAGENTA);
+                    g.fillRect(px + 2, py + 2, cellWidth - 4, cellHeight - 4);
+                }
+            }
+
+            // Info debug
+            g.setColor(Color.WHITE);
+            g.setFont(new Font("Arial", Font.BOLD, 14));
+            g.drawString("Tiempo: " + partida.getTiempoRestante() + "s | Unidades: " +
+                    partida.getArena().getUnidades().size(), 10, 20);
+
+            g.setFont(new Font("Arial", Font.PLAIN, 10));
+            int yOffset = 40;
+            for (Unidad u : partida.getArena().getUnidades()) {
+                if (u.getVida() > 0) {
+                    g.drawString(u.getCarta().getNombre() + " (J" + u.getJugador() +
+                            ") en [" + u.getX() + "," + u.getY() + "] HP:" + u.getVida(),
+                            10, yOffset);
+                    yOffset += 15;
                 }
             }
         }
     }
 
     public void iniciarSimulacion() {
-        timer = new Timer(1000, e -> tick());
+        // Timer solo para actualizar la UI y agregar cartas ocasionalmente
+        // Actualizar UI cada 50ms para movimiento más fluido y sin rastros
+        timer = new Timer(delay, e -> tickUI());
         timer.start();
     }
 
-    private void tick() {
+    private void tickUI() {
         if (!partida.isEnCurso()) {
             timer.stop();
             return;
         }
-
-        partida.reducirTiempo(1);
-
+        // Solo manejar elixir y ocasionalmente agregar cartas
         Jugador j1 = partida.getJugador1();
         Jugador j2 = partida.getJugador2();
 
         // Recargar elixir
-        j1.ganarElixir(1); // 1 de elixir por segundo
-        j2.ganarElixir(1);
 
         // Jugador 1 (parte inferior)
         int x1 = (int) (Math.random() * Arena.ANCHO);
@@ -213,9 +232,7 @@ public class ClashRoyaleFrame extends JFrame {
         int y2 = (Arena.ALTO / 2) + (int) (Math.random() * (Arena.ALTO / 2 - 2)); // desde Y=17
         j2.respawnearCarta(partida.getArena(), x2, y2);
 
-        // Actualizar todas las unidades en la arena
-        partida.getArena().actualizarUnidades();
-
+        // Solo actualizar la UI - el algoritmo de movimiento se maneja en Partida.java
         repaint();
     }
 

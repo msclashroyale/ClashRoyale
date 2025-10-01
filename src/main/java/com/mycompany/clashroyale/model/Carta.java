@@ -26,6 +26,17 @@ public class Carta {
         return rango;
     }
 
+    public int getRangoNumerico() {
+        if (rango.equalsIgnoreCase("Cuerpo a cuerpo")) {
+            return 1; // o 0 si querés solo misma celda
+        }
+        try {
+            return Integer.parseInt(rango); // si es un número en String
+        } catch (NumberFormatException e) {
+            return 1; // valor por defecto
+        }
+    }
+
     public String getVelocidad() {
         return velocidad;
     }
@@ -70,5 +81,13 @@ public class Carta {
 
     public int getCostoElixir() {
         return costoElixir;
+    }
+
+    public int getDañoPorSegundo() {
+        return dañoPorSegundo;
+    }
+
+    public String getArea() {
+        return area;
     }
 }
